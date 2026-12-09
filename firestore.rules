@@ -1,0 +1,265 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.languageCode is string &&
+             data.languageCode.size() >= 2 &&
+             data.languageCode.size() <= 16 &&
+             data.selectedVoiceId is string &&
+             data.selectedVoiceId.size() >= 1 &&
+             data.selectedVoiceId.size() <= 128 &&
+             data.autoSpeakEnabled is bool &&
+             data.wakePhraseEnabled is bool &&
+             data.floatingBubbleEnabled is bool &&
+             (!('surveyConsentGranted' in data) || data.surveyConsentGranted is bool) &&
+             data.speechRate is number &&
+             data.speechRate >= 0.5 &&
+             data.speechRate <= 2.0 &&
+             data.speechPitch is number &&
+             data.speechPitch >= 0.5 &&
+             data.speechPitch <= 2.0;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.role is string &&
+             data.role in ['user', 'model'] &&
+             data.text is string &&
+             data.text.size() >= 1 &&
+             data.text.size() <= 16000 &&
+             data.languageCode is string &&
+             data.languageCode.size() >= 2 &&
+             data.languageCode.size() <= 16 &&
+             data.hasImageAttachment is bool &&
+             (!('attachmentLabel' in data) || (data.attachmentLabel is string && data.attachmentLabel.size() <= 160));
+    }
+
+    function isPremiumActive(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/premiumEntitlement/status) &&
+             get(/databases/$(database)/documents/users/$(userId)/premiumEntitlement/status).data.active == true;
+    }
+
+    function isValidUsageQuota(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.imagesGenerated is int &&
+             data.imagesGenerated >= 0 &&
+             data.imageLimit is int &&
+             data.imageLimit == 10 &&
+             data.uploadsUsed is int &&
+             data.uploadsUsed >= 0 &&
+             data.uploadLimit is int &&
+             data.uploadLimit == 10 &&
+             (!('questionsUsed' in data) || (data.questionsUsed is int && data.questionsUsed >= 0)) &&
+             (!('questionLimit' in data) || (data.questionLimit is int && data.questionLimit >= 0)) &&
+             (!('billingPeriodLabel' in data) || (data.billingPeriodLabel is string && data.billingPeriodLabel.size() <= 80));
+    }
+
+    // User preferences
+    match /users/{userId}/preferences/{prefId} {
+      allow get: if isOwner(userId) && isValidId(prefId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(prefId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'languageCode', 'selectedVoiceId',
+                         'autoSpeakEnabled', 'wakePhraseEnabled', 'floatingBubbleEnabled',
+                         'speechRate', 'speechPitch', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'languageCode', 'selectedVoiceId',
+                         'autoSpeakEnabled', 'wakePhraseEnabled', 'floatingBubbleEnabled',
+                         'surveyConsentGranted', 'speechRate', 'speechPitch', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidPreferences(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(prefId) &&
+                       isValidPreferences(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'languageCode', 'selectedVoiceId',
+                         'autoSpeakEnabled', 'wakePhraseEnabled', 'floatingBubbleEnabled',
+                         'surveyConsentGranted', 'speechRate', 'speechPitch', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(prefId);
+    }
+
+    // User chat history
+    match /users/{userId}/chats/{chatId} {
+      allow get: if isOwner(userId) && isValidId(chatId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(chatId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'role', 'text', 'languageCode',
+                         'hasImageAttachment', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'role', 'text', 'languageCode',
+                         'hasImageAttachment', 'attachmentLabel', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidChatMessage(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(chatId) &&
+                       isValidChatMessage(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().role == existing().role &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'text', 'languageCode', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(chatId);
+    }
+
+    // Account-scoped monotonic usage quota (cannot be decremented or reset by client;
+    // AI questions are unlimited for Free & Premium.
+    // Free tier strictly capped at 10 generated AI images and 10 uploads unless Premium is verified active).
+    match /users/{userId}/usageQuota/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       docId == 'summary' &&
+                       isValidUsageQuota(incoming(), userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'imagesGenerated', 'uploadsUsed',
+                         'imageLimit', 'uploadLimit', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'imagesGenerated', 'uploadsUsed',
+                         'imageLimit', 'uploadLimit', 'questionsUsed', 'questionLimit',
+                         'billingPeriodLabel', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().imagesGenerated <= 1 &&
+                       (incoming().uploadsUsed <= 1 ||
+                         (isPremiumActive(userId) && incoming().uploadsUsed <= 5)) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time;
+
+      allow update: if isOwner(userId) &&
+                       docId == 'summary' &&
+                       isValidUsageQuota(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (!('imageLimit' in existing()) || incoming().imageLimit == existing().imageLimit) &&
+                       incoming().uploadLimit == existing().uploadLimit &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       ((!('imagesGenerated' in existing()) && incoming().imagesGenerated <= 1) ||
+                         (('imagesGenerated' in existing()) &&
+                           incoming().imagesGenerated >= existing().imagesGenerated &&
+                           incoming().imagesGenerated <= existing().imagesGenerated + 1)) &&
+                       incoming().uploadsUsed >= existing().uploadsUsed &&
+                       (incoming().uploadsUsed <= existing().uploadsUsed + 1 ||
+                         (isPremiumActive(userId) && incoming().uploadsUsed <= existing().uploadsUsed + 5)) &&
+                       ((incoming().imagesGenerated <= 10 && incoming().uploadsUsed <= 10) || isPremiumActive(userId)) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'imagesGenerated', 'imageLimit', 'uploadsUsed', 'questionsUsed', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    // Create-once idempotent usage events (prevents duplicate counting across devices)
+    match /users/{userId}/usageEvents/{eventId} {
+      allow get: if isOwner(userId) && isValidId(eventId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(eventId) &&
+                       incoming().keys().hasAll(['userId', 'eventType', 'requestId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'eventType', 'requestId', 'createdAt']) &&
+                       incoming().userId == userId &&
+                       incoming().eventType in ['IMAGE_GEN', 'UPLOAD', 'QUESTION'] &&
+                       incoming().requestId is string &&
+                       incoming().requestId == eventId &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time;
+
+      allow update, delete: if false;
+    }
+
+    // Server-verified premium entitlement: READ-ONLY for authenticated owner.
+    match /users/{userId}/premiumEntitlement/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow list: if isOwner(userId);
+      allow create, update, delete: if false;
+    }
+
+    // Server-verified payment receipts: READ-ONLY for authenticated owner.
+    match /users/{userId}/paymentReceipts/{receiptId} {
+      allow get: if isOwner(userId) && isValidId(receiptId);
+      allow list: if isOwner(userId);
+      allow create, update, delete: if false;
+    }
+
+    // Server-verified Aetheron Earn balances, ledger & withdrawals: READ-ONLY for authenticated owner.
+    match /users/{userId}/earnSummary/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow list: if isOwner(userId);
+      allow create, update, delete: if false;
+    }
+
+    match /users/{userId}/earnLedger/{txId} {
+      allow get: if isOwner(userId) && isValidId(txId);
+      allow list: if isOwner(userId);
+      allow create, update, delete: if false;
+    }
+
+    match /users/{userId}/withdrawals/{withdrawalId} {
+      allow get: if isOwner(userId) && isValidId(withdrawalId);
+      allow list: if isOwner(userId);
+      allow create, update, delete: if false;
+    }
+  }
+}

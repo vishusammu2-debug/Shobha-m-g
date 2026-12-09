@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Aetheron AI</string>
+    <string name="nav_assistant">Assistant</string>
+    <string name="nav_images">Images</string>
+    <string name="nav_earn">Earn</string>
+    <string name="nav_premium">Premium</string>
+    <string name="nav_settings">Settings</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="premium_title">AETHERON AI PREMIUM</string>
+    <string name="premium_price_label">Price: ₹19</string>
+    <string name="unlock_premium_button">UNLOCK PREMIUM</string>
+    <string name="wake_service_channel_name">Aetheron Wake &amp; Bubble</string>
+    <string name="wake_service_channel_desc">Active when Hey Aetheron wake listener or floating bubble is enabled.</string>
+    <string name="bubble_shortcut_label">Aetheron Assistant</string>
+</resources>

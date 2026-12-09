@@ -1,0 +1,6 @@
+{
+  "name": "Aetheron AI",
+  "description": "Royal luxury blue AI voice assistant with Gemini integration, 17 languages including Kannada, selectable voices, floating bubble, and secure Rs.19 Premium payment integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

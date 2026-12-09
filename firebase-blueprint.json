@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Persisted Aetheron AI voice, language, wake phrase, bubble, and privacy consent settings per user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "languageCode": { "type": "string" },
+        "selectedVoiceId": { "type": "string" },
+        "autoSpeakEnabled": { "type": "boolean" },
+        "wakePhraseEnabled": { "type": "boolean" },
+        "floatingBubbleEnabled": { "type": "boolean" },
+        "surveyConsentGranted": { "type": "boolean" },
+        "speechRate": { "type": "number" },
+        "speechPitch": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "languageCode", "selectedVoiceId",
+        "autoSpeakEnabled", "wakePhraseEnabled", "floatingBubbleEnabled",
+        "speechRate", "speechPitch", "createdAt", "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single message turn in the user's Aetheron AI conversation history.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "text": { "type": "string" },
+        "languageCode": { "type": "string" },
+        "hasImageAttachment": { "type": "boolean" },
+        "attachmentLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "role", "text", "languageCode",
+        "hasImageAttachment", "createdAt", "updatedAt"
+      ]
+    },
+    "UsageQuota": {
+      "title": "UsageQuota",
+      "description": "Account-scoped monotonic AI image generation (Free max 10, Premium Unlimited) and file upload usage tracking. AI questions are unlimited.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "imagesGenerated": { "type": "integer" },
+        "imageLimit": { "type": "integer" },
+        "uploadsUsed": { "type": "integer" },
+        "uploadLimit": { "type": "integer" },
+        "questionsUsed": { "type": "integer" },
+        "questionLimit": { "type": "integer" },
+        "billingPeriodLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "imagesGenerated", "uploadsUsed",
+        "imageLimit", "uploadLimit", "createdAt", "updatedAt"
+      ]
+    },
+    "UsageEvent": {
+      "title": "UsageEvent",
+      "description": "Create-once idempotent usage event log preventing duplicate or failed-request deductions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["IMAGE_GEN", "UPLOAD", "QUESTION"] },
+        "requestId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "eventType", "requestId", "createdAt"]
+    },
+    "PremiumEntitlement": {
+      "title": "PremiumEntitlement",
+      "description": "Server-verified Aetheron AI Premium entitlement state (read-only for clients).",
+      "type": "object",
+      "properties": {
+        "active": { "type": "boolean" },
+        "planId": { "type": "string" },
+        "amountInr": { "type": "integer" },
+        "billingPeriodLabel": { "type": "string" },
+        "recurringConsentGranted": { "type": "boolean" },
+        "subscriptionStatus": { "type": "string", "enum": ["ACTIVE", "CANCELLED", "INACTIVE", "PENDING"] },
+        "cancellationInfo": { "type": "string" },
+        "latestReceiptId": { "type": "string" },
+        "verifiedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["active", "planId", "amountInr", "subscriptionStatus", "verifiedAt"]
+    },
+    "PaymentReceipt": {
+      "title": "PaymentReceipt",
+      "description": "Server-verified payment transaction receipt and refund status (read-only for clients).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "orderId": { "type": "string" },
+        "gatewayOrderId": { "type": "string" },
+        "gatewayPaymentId": { "type": "string" },
+        "transactionRef": { "type": "string" },
+        "verifiedPayeeName": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "amountInr": { "type": "integer" },
+        "currency": { "type": "string" },
+        "status": { "type": "string", "enum": ["VERIFIED", "PENDING", "FAILED", "CANCELLED", "REFUNDED"] },
+        "refundStatus": { "type": "string", "enum": ["NONE", "REQUESTED", "PROCESSED", "FAILED"] },
+        "billingPeriodLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "verifiedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "orderId", "gatewayOrderId", "transactionRef",
+        "verifiedPayeeName", "paymentMethod", "amountInr", "currency",
+        "status", "refundStatus", "createdAt"
+      ]
+    },
+    "EarnSummary": {
+      "title": "EarnSummary",
+      "description": "Server-maintained user survey earnings balances (read-only for clients).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "availablePaise": { "type": "integer" },
+        "pendingPaise": { "type": "integer" },
+        "withdrawnPaise": { "type": "integer" },
+        "currency": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "availablePaise", "pendingPaise", "withdrawnPaise", "currency"]
+    },
+    "EarnLedgerEntry": {
+      "title": "EarnLedgerEntry",
+      "description": "Server-verified survey reward accounting entry (read-only for clients).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "surveyId": { "type": "string" },
+        "providerName": { "type": "string" },
+        "grossPaise": { "type": "integer" },
+        "userSharePaise": { "type": "integer" },
+        "platformFeePaise": { "type": "integer" },
+        "userSharePercent": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "PAID"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "surveyId", "providerName", "grossPaise", "userSharePaise", "platformFeePaise", "userSharePercent", "status", "createdAt"]
+    },
+    "WithdrawalRecord": {
+      "title": "WithdrawalRecord",
+      "description": "Server-verified payout withdrawal record (read-only for clients).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "withdrawalId": { "type": "string" },
+        "method": { "type": "string", "enum": ["UPI", "BANK"] },
+        "maskedDestination": { "type": "string" },
+        "amountPaise": { "type": "integer" },
+        "providerFeePaise": { "type": "integer" },
+        "netPayoutPaise": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "PROCESSING", "COMPLETED", "FAILED"] },
+        "transactionRef": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "withdrawalId", "method", "maskedDestination", "amountPaise", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "User preferences document storing voice, language, wake word, bubble, and consent settings."
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "User conversation history turns with Aetheron AI."
+    },
+    "/users/{userId}/usageQuota/{docId}": {
+      "schema": { "$ref": "#/entities/UsageQuota" },
+      "description": "Monotonic account-level question and upload quota counter."
+    },
+    "/users/{userId}/usageEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/UsageEvent" },
+      "description": "Create-once idempotent usage event log preventing duplicate counting."
+    },
+    "/users/{userId}/premiumEntitlement/{docId}": {
+      "schema": { "$ref": "#/entities/PremiumEntitlement" },
+      "description": "Server-verified premium activation record (read-only)."
+    },
+    "/users/{userId}/paymentReceipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/PaymentReceipt" },
+      "description": "Server-verified payment receipts and refund statuses (read-only)."
+    },
+    "/users/{userId}/earnSummary/{docId}": {
+      "schema": { "$ref": "#/entities/EarnSummary" },
+      "description": "Server-verified survey earning balances (read-only)."
+    },
+    "/users/{userId}/earnLedger/{txId}": {
+      "schema": { "$ref": "#/entities/EarnLedgerEntry" },
+      "description": "Server-verified survey reward breakdown ledger (read-only)."
+    },
+    "/users/{userId}/withdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/WithdrawalRecord" },
+      "description": "Server-verified withdrawal payout records (read-only)."
+    }
+  }
+}
